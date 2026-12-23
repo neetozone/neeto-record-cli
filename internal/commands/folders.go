@@ -60,7 +60,7 @@ var foldersCreateCmd = &cobra.Command{
 
 func init() {
 	addPaginationFlags(foldersListCmd)
-	addSortFlags(foldersListCmd, "created_at or name")
+	addSortFlags(foldersListCmd, "created_at", "name")
 
 	foldersCreateCmd.Flags().String("name", "", "Folder name")
 	foldersCreateCmd.Flags().String("parent-folder-id", "", "Parent folder ID (for nested folders)")
