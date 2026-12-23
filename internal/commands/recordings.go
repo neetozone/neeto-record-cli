@@ -439,14 +439,21 @@ var recordingsCreateCtaCmd = &cobra.Command{
 var recordingsTriggerTranscriptCmd = &cobra.Command{
 	Use:   "trigger-transcript <id>",
 	Short: "Trigger transcript generation for a recording",
-	Args:  cobra.ExactArgs(1),
+	Long: `Trigger transcript generation for a recording.
+
+A new transcript replaces the one the recording has, with any edits made to it,
+and can replace its chapters too. The old ones cannot be brought back. For that
+reason a recording that has a transcript or chapters is refused unless you pass
+--replace-existing.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c, err := getClient(cmd)
 		if err != nil {
 			return err
 		}
 
-		body := map[string]interface{}{}
+		replaceExisting, _ := cmd.Flags().GetBool("replace-existing")
+		body := map[string]interface{}{"replace_existing": replaceExisting}
 		if v, _ := cmd.Flags().GetString("language"); cmd.Flags().Changed("language") {
 			body["language"] = v
 		}
@@ -464,14 +471,20 @@ var recordingsTriggerTranscriptCmd = &cobra.Command{
 var recordingsTriggerChaptersCmd = &cobra.Command{
 	Use:   "trigger-chapters <id>",
 	Short: "Trigger chapter generation for a recording",
-	Args:  cobra.ExactArgs(1),
+	Long: `Trigger chapter generation for a recording.
+
+New chapters replace every chapter the recording has, with any edits made to
+them. The old ones cannot be brought back. For that reason a recording that has
+chapters is refused unless you pass --replace-existing.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c, err := getClient(cmd)
 		if err != nil {
 			return err
 		}
 
-		data, err := c.Post(fmt.Sprintf("/recordings/%s/trigger-chapters", args[0]), nil)
+		replaceExisting, _ := cmd.Flags().GetBool("replace-existing")
+		data, err := c.Post(fmt.Sprintf("/recordings/%s/trigger-chapters", args[0]), map[string]interface{}{"replace_existing": replaceExisting})
 		if err != nil {
 			return err
 		}
@@ -558,10 +571,10 @@ func init() {
 	recordingsListCmd.Flags().String("title", "", "Partial title match")
 	recordingsListCmd.Flags().Bool("has-transcript", false, "Only recordings with a transcript (use =false for those without)")
 	recordingsListCmd.Flags().Bool("requested-only", false, "Only recording requests")
-	addSortFlags(recordingsListCmd, "created_at, title, duration or view_count")
+	addSortFlags(recordingsListCmd, "created_at", "title", "duration", "view_count")
 
 	addPaginationFlags(recordingsCtasCmd)
-	addSortFlags(recordingsCtasCmd, "created_at, start or label")
+	addSortFlags(recordingsCtasCmd, "created_at", "start", "label")
 
 	recordingsUpdateCmd.Flags().String("title", "", "New title")
 	recordingsUpdateCmd.Flags().String("summary", "", "New summary")
@@ -595,6 +608,8 @@ func init() {
 	_ = recordingsCreateCtaCmd.MarkFlagRequired("end")
 
 	recordingsTriggerTranscriptCmd.Flags().String("language", "", "Language code (e.g. 'en')")
+	recordingsTriggerTranscriptCmd.Flags().Bool("replace-existing", false, "Replace the transcript and chapters the recording has, for good")
+	recordingsTriggerChaptersCmd.Flags().Bool("replace-existing", false, "Replace the chapters the recording has, for good")
 
 	recordingsCmd.AddCommand(recordingsListCmd)
 	recordingsCmd.AddCommand(recordingsShowCmd)
