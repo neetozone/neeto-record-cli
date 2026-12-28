@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/neetozone/neeto-cli-commons/v2/auth"
@@ -25,6 +26,15 @@ type capturedRequest struct {
 
 func runCommand(t *testing.T, response string, args ...string) capturedRequest {
 	t.Helper()
+	captured, err := executeCommand(t, response, args...)
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	return captured
+}
+
+func executeCommand(t *testing.T, response string, args ...string) (capturedRequest, error) {
+	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 
 	cfg, err := config.Parse(product.ConfigYAML)
@@ -43,7 +53,7 @@ func runCommand(t *testing.T, response string, args ...string) capturedRequest {
 	var captured capturedRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		captured = capturedRequest{method: r.Method, path: r.URL.Path, query: r.URL.Query(), body: string(body)}
+		captured = capturedRequest{method: r.Method, path: r.URL.Path, query: r.URL.Query(), body: strings.TrimSpace(string(body))}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(response))
 	}))
@@ -52,10 +62,8 @@ func runCommand(t *testing.T, response string, args ...string) capturedRequest {
 
 	resetFlags(testApp.Root())
 	testApp.Root().SetArgs(args)
-	if err := testApp.Root().Execute(); err != nil {
-		t.Fatalf("Execute() error = %v", err)
-	}
-	return captured
+	err = testApp.Root().Execute()
+	return captured, err
 }
 
 func resetFlags(cmd *cobra.Command) {
@@ -159,5 +167,58 @@ func TestRecordingsCtasSendsSortAndPagination(t *testing.T) {
 	}
 	if !reflect.DeepEqual(req.query, want) {
 		t.Errorf("query = %v, want %v", req.query, want)
+	}
+}
+
+func TestRecordingsListRefusesAnUnknownSortColumn(t *testing.T) {
+	req, err := executeCommand(t, `{}`, "recordings", "list", "--sort-by", "views")
+
+	if err == nil || err.Error() != `invalid --sort-by "views": use created_at, title, duration or view_count` {
+		t.Errorf("err = %v", err)
+	}
+	if req.method != "" {
+		t.Errorf("no request should be sent, got %s %s", req.method, req.path)
+	}
+}
+
+func TestFoldersListRefusesAnUnknownSortDirection(t *testing.T) {
+	_, err := executeCommand(t, `{}`, "folders", "list", "--sort-direction", "down")
+
+	if err == nil || err.Error() != `invalid --sort-direction "down": use asc or desc` {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestRecordingsTriggerTranscriptKeepsAnExistingTranscriptByDefault(t *testing.T) {
+	req := runCommand(t, `{"recording_id":"abc","status":"triggered"}`, "recordings", "trigger-transcript", "abc")
+
+	if req.path != "/api/external/v2/recordings/abc/trigger-transcript" || req.body != `{"replace_existing":false}` {
+		t.Errorf("request = %s %s", req.path, req.body)
+	}
+}
+
+func TestRecordingsTriggerTranscriptReplacesWhenAsked(t *testing.T) {
+	req := runCommand(t, `{"recording_id":"abc","status":"triggered"}`,
+		"recordings", "trigger-transcript", "abc", "--replace-existing")
+
+	if req.body != `{"replace_existing":true}` {
+		t.Errorf("body = %s", req.body)
+	}
+}
+
+func TestRecordingsTriggerChaptersKeepsExistingChaptersByDefault(t *testing.T) {
+	req := runCommand(t, `{"recording_id":"abc","status":"triggered"}`, "recordings", "trigger-chapters", "abc")
+
+	if req.path != "/api/external/v2/recordings/abc/trigger-chapters" || req.body != `{"replace_existing":false}` {
+		t.Errorf("request = %s %s", req.path, req.body)
+	}
+}
+
+func TestRecordingsTriggerChaptersReplacesWhenAsked(t *testing.T) {
+	req := runCommand(t, `{"recording_id":"abc","status":"triggered"}`,
+		"recordings", "trigger-chapters", "abc", "--replace-existing")
+
+	if req.body != `{"replace_existing":true}` {
+		t.Errorf("body = %s", req.body)
 	}
 }

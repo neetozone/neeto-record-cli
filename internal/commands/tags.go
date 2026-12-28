@@ -34,7 +34,7 @@ var tagsListCmd = &cobra.Command{
 
 func init() {
 	addPaginationFlags(tagsListCmd)
-	addSortFlags(tagsListCmd, "created_at or name")
+	addSortFlags(tagsListCmd, "created_at", "name")
 
 	tagsCmd.AddCommand(tagsListCmd)
 	register(func(root *cobra.Command) { root.AddCommand(tagsCmd) })

@@ -169,12 +169,22 @@ Notes that matter when driving these:
   `has_transcript`.
 - `folders list` and `tags list` take `--sort-by created_at|name` and
   `--sort-direction`. `recordings ctas <id>` takes pagination flags,
-  `--sort-by created_at|start|label` and `--sort-direction`.
+  `--sort-by created_at|start|label` and `--sort-direction`. Another sort value
+  is refused.
 - Lists, folder and tag counts and `analytics show` cover only the recordings
   you can see; members without the view-all-recordings permission see their own.
 - `recording-requests create` makes the request yours unless
   `--created-by-email` names another member, which needs the
   manage-all-recordings permission.
+- `team-members create --email <email>` takes an optional `--role`. Without it new
+  members get the workspace's default role and active members keep theirs.
+- `trigger-transcript` and `trigger-chapters` replace what the recording has, for
+  good, with any edits made to it, and a new transcript can replace the chapters
+  too. So both are refused when there is something to replace. Pass
+  `--replace-existing` only when the user wants to lose the old transcript or
+  chapters.
+- A title set with `recordings update --title` stays when the recording finishes
+  processing.
 - `analytics show` is workspace-wide and takes no id; it accepts optional
   `--from-date` / `--to-date`. For one recording use `recordings analytics <id>`.
 - `delete` is immediate and irreversible — there is no confirmation prompt, and
@@ -184,7 +194,9 @@ Notes that matter when driving these:
 ### Waiting for generation
 
 `trigger-transcript`, `trigger-chapters`, `trigger-mp4` and `trigger-action-items` return as soon as the
-job is queued, so never treat the response as completion.
+job is queued, so never treat the response as completion. A second
+`trigger-transcript` or `trigger-chapters` during a run starts nothing and
+answers `already_generating`.
 
 Transcripts and chapters have status commands. Poll `transcript-status <id>` or
 `chapter-status <id>` and stop on a terminal state:
